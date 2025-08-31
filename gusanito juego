@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gusanito Come Dólares Máximo Pro</title>
+<style>
+    body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        overflow: hidden;
+    }
+    canvas {
+        display: block;
+        margin: 0 auto;
+        background: linear-gradient(#7ec850, #4caf50);
+    }
+    #puntaje {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        font-size: 24px;
+        color: gold;
+        font-weight: bold;
+        text-shadow: 1px 1px 2px darkgreen;
+        z-index: 10;
+    }
+</style>
+</head>
+<body>
+
+<div id="puntaje">Puntaje: 0</div>
+<canvas id="juego" width="400" height="400"></canvas>
+<audio id="comer" src="https://www.soundjay.com/button/sounds/button-10.mp3"></audio>
+
+<script>
+const canvas = document.getElementById('juego');
+const ctx = canvas.getContext('2d');
+const grid = 20;
+let puntaje = 0;
+let direccion = 'right';
+let gusanito = [{x:5*grid, y:5*grid}];
+let dolares = [];
+let particulas = [];
+
+// Fondo animación
+let offset = 0;
+
+// Crear 5 dólares iniciales con velocidad
+for(let i=0;i<5;i++){
+    dolares.push({
+        x: Math.floor(Math.random()*20)*grid,
+        y: Math.floor(Math.random()*20)*grid,
+        brillo: 0,
+        vx: (Math.random()-0.5)*2,
+        vy: (Math.random()-0.5)*2
+    });
+}
+
+function dibujarFondo(){
+    offset+=0.5;
+    ctx.fillStyle = '#8ed0f0';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    for(let y=0;y<canvas.height;y+=grid){
+        ctx.strokeStyle = `rgba(0,100,0,0.1)`;
+        ctx.beginPath();
+        ctx.moveTo(0,y+offset%grid);
+        ctx.lineTo(canvas.width,y+offset%grid);
+        ctx.stroke();
+    }
+}
+
+// Dibujar gusanito
+function dibujarGusanito(){
+    gusanito.forEach((seg,i)=>{
+        const greenValue = 100 + i*10;
+        ctx.fillStyle = `rgb(0,${greenValue},0)`;
+        ctx.fillRect(seg.x, seg.y, grid, grid);
+    });
+    // Cabeza distinta
+    const cabeza = gusanito[gusanito.length-1];
+    ctx.fillStyle='lime';
+    ctx.fillRect(cabeza.x, cabeza.y, grid, grid);
+    ctx.fillStyle='black';
+    ctx.fillRect(cabeza.x+grid/4, cabeza.y+grid/4, grid/6, grid/6); // ojo
+}
+
+// Dibujar dólares
+function dibujarDolares(){
+    dolares.forEach(d=>{
+        ctx.fillStyle = `rgba(255,215,0,${0.5+0.5*Math.sin(d.brillo)})`;
+        ctx.fillRect(d.x,d.y,grid,grid);
+        d.brillo+=0.1;
+        // Mover dólar suavemente
+        d.x += d.vx;
+        d.y += d.vy;
+        if(d.x <0 || d.x>canvas.width-grid) d.vx*=-1;
+        if(d.y <0 || d.y>canvas.height-grid) d.vy*=-1;
+    });
+}
+
+// Dibujar partículas
+function dibujarParticulas(){
+    particulas.forEach((p,i)=>{
+        ctx.fillStyle = `rgba(255,215,0,${p.alpha})`;
+        ctx.fillRect(p.x,p.y,5,5);
+        p.x += p.vx; p.y += p.vy; p.alpha-=0.03;
+        if(p.alpha<=0) particulas.splice(i,1);
+    });
+}
+
+function actualizar(){
+    let cabeza = {...gusanito[gusanito.length-1]};
+    switch(direccion){
+        case 'up': cabeza.y-=grid; break;
+        case 'down': cabeza.y+=grid; break;
+        case 'left': cabeza.x-=grid; break;
+        case 'right': cabeza.x+=grid; break;
+    }
+
+    // Limites pantalla con rebote
+    if(cabeza.x<0) cabeza.x = canvas.width - grid;
+    if(cabeza.x>=canvas.width) cabeza.x = 0;
+    if(cabeza.y<0) cabeza.y = canvas.height - grid;
+    if(cabeza.y>=canvas.height) cabeza.y = 0;
+
+    // Colisión con sí mismo
+    for(let seg of gusanito){
+        if(cabeza.x===seg.x && cabeza.y===seg.y){
+            alert("¡Game Over! Puntaje: "+puntaje);
+            gusanito = [{x:5*grid, y:5*grid}];
+            puntaje = 0;
+            direccion='right';
+            particulas=[];
+            dolares=[];
+            for(let i=0;i<5;i++){
+                dolares.push({
+                    x: Math.floor(Math.random()*20)*grid,
+                    y: Math.floor(Math.random()*20)*grid,
+                    brillo:0,
+                    vx:(Math.random()-0.5)*2,
+                    vy:(Math.random()-0.5)*2
+                });
+            }
+            document.getElementById('puntaje').textContent="Puntaje: "+puntaje;
+            return;
+        }
+    }
+
+    gusanito.push(cabeza);
+
+    // Comer dólares
+    dolares.forEach((d,i)=>{
+        if(cabeza.x===Math.floor(d.x/grid)*grid && cabeza.y===Math.floor(d.y/grid)*grid){
+            puntaje++;
+            document.getElementById('puntaje').textContent="Puntaje: "+puntaje;
+            document.getElementById('comer').currentTime=0;
+            document.getElementById('comer').play();
+
+            // Partículas
+            for(let j=0;j<20;j++){
+                particulas.push({
+                    x: d.x+grid/2,
+                    y: d.y+grid/2,
+                    vx: (Math.random()-0.5)*4,
+                    vy: (Math.random()-0.5)*4,
+                    alpha:1
+                });
+            }
+
+            // Reubicar dólar
+            dolares[i]={x: Math.floor(Math.random()*20)*grid,
+                        y: Math.floor(Math.random()*20)*grid,
+                        brillo:0,
+                        vx:(Math.random()-0.5)*2,
+                        vy:(Math.random()-0.5)*2};
+        }
+    });
+
+    // Si no comió, quitar cola
+    if(particulas.length===0) gusanito.shift();
+
+    dibujarFondo();
+    dibujarDolares();
+    dibujarGusanito();
+    dibujarParticulas();
+}
+
+// Swipe controls
+let startX,startY;
+canvas.addEventListener('touchstart', e=>{
+    startX = e.touches[0].clientX;
+    startY = e.touches[0].clientY;
+});
+canvas.addEventListener('touchend', e=>{
+    let dx = e.changedTouches[0].clientX - startX;
+    let dy = e.changedTouches[0].clientY - startY;
+    if(Math.abs(dx)>Math.abs(dy)){
+        if(dx>0 && direccion!=='left') direccion='right';
+        else if(dx<0 && direccion!=='right') direccion='left';
+    }else{
+        if(dy>0 && direccion!=='up') direccion='down';
+        else if(dy<0 && direccion!=='down') direccion='up';
+    }
+});
+
+setInterval(actualizar, 120);
+</script>
+
+</body>
+</html>
